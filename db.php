@@ -9,7 +9,6 @@ if (session_status() === PHP_SESSION_NONE) {
 
 // 1. On charge la configuration sécurisée
 $config = require 'config.php';
-define('TMDB_API_KEY', $config['tmdb_key']); // NOUVEAU
 
 
 

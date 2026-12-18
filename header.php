@@ -45,7 +45,6 @@ if (isset($_SESSION['user_id'])) {
 	<link rel="stylesheet" href="style.css?v=PROFIL">
     <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#e74c3c">
-<script>const TMDB_API_KEY = "<?= TMDB_API_KEY ?>";</script>
 </head>
 
 <body data-theme="<?= htmlspecialchars($theme) ?>">

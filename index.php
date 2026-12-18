@@ -39,7 +39,7 @@
 
 async function loadSuggestions() {
     try {
-        const response = await fetch(`https://api.themoviedb.org/3/trending/movie/week?api_key=${TMDB_API_KEY}&language=fr-FR`);        const data = await response.json();
+        const response = await fetch(`tmdb.php?path=trending/movie/week&language=fr-FR`);        const data = await response.json();
         const container = document.getElementById("suggestions");
         container.innerHTML = "";
         

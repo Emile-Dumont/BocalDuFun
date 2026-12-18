@@ -182,7 +182,7 @@ searchInput.addEventListener("input", async () => {
     }
 
     try {
-        const response = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&language=fr-FR&query=${encodeURIComponent(query)}`);        const data = await response.json();
+        const response = await fetch(`tmdb.php?path=search/movie&language=fr-FR&query=${encodeURIComponent(query)}`);        const data = await response.json();
         resultsDiv.innerHTML = "";
 
         data.results.slice(0, 5).forEach(movie => {
@@ -203,13 +203,13 @@ searchInput.addEventListener("input", async () => {
 
                 // NOUVEAU : Récupération des détails (durée, genre, plateformes)
                 try {
-                    const detailRes = await fetch(`https://api.themoviedb.org/3/movie/${movie.id}?api_key=${TMDB_API_KEY}&language=fr-FR`);
+                    const detailRes = await fetch(`tmdb.php?path=movie/${movie.id}&language=fr-FR`);
                     const detailData = await detailRes.json();
                     
                     document.getElementById("runtime").value = detailData.runtime || 0;
                     document.getElementById("genres").value = detailData.genres ? detailData.genres.map(g => g.name).join(', ') : '';
 
-                    const provRes = await fetch(`https://api.themoviedb.org/3/movie/${movie.id}/watch/providers?api_key=${TMDB_API_KEY}`);
+                    const provRes = await fetch(`tmdb.php?path=movie/${movie.id}/watch/providers`);
                     const provData = await provRes.json();
                     
                     if (provData.results && provData.results.FR && provData.results.FR.flatrate) {

@@ -8,6 +8,7 @@ if ($_POST) {
     $user = $stmt->fetch();
 
     if ($user && password_verify($_POST['password'], $user['password_hash'])) {
+        session_regenerate_id(true); // évite la fixation de session
         $_SESSION['user_id'] = $user['id'];
         
         // On redirige vers la liste des listes pour choisir où aller

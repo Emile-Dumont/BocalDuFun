@@ -182,10 +182,10 @@ async function fetchRecommendations(page) {
     try {
         let allRecs = [];
         for (let title of selectedLikedFilms) {
-            const s = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&language=fr-FR&query=${encodeURIComponent(title)}`);
+            const s = await fetch(`tmdb.php?path=search/movie&language=fr-FR&query=${encodeURIComponent(title)}`);
             const sData = await s.json();
             if (sData.results.length > 0) {
-                const r = await fetch(`https://api.themoviedb.org/3/movie/${sData.results[0].id}/recommendations?api_key=${TMDB_API_KEY}&language=fr-FR&page=${page}`);
+                const r = await fetch(`tmdb.php?path=movie/${sData.results[0].id}/recommendations&language=fr-FR&page=${page}`);
                 const rData = await r.json();
                 allRecs = allRecs.concat(rData.results);
             }
@@ -209,7 +209,7 @@ async function fetchRecommendations(page) {
 async function fetchDiscover(page) {
     const genre = document.getElementById('genreSelect').value;
     const sort = document.getElementById('sortSelect').value;
-    let url = `https://api.themoviedb.org/3/discover/movie?api_key=${TMDB_API_KEY}&language=fr-FR&page=${page}&sort_by=${sort}&vote_count.gte=300`;
+    let url = `tmdb.php?path=discover/movie&language=fr-FR&page=${page}&sort_by=${sort}&vote_count.gte=300`;
     if (genre) url += `&with_genres=${genre}`;
     
     try {
@@ -278,7 +278,7 @@ searchInput.addEventListener('input', async (e) => {
 
 async function fetchSearch(query, page) {
     try {
-        const res = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&language=fr-FR&query=${encodeURIComponent(query)}&page=${page}`);
+        const res = await fetch(`tmdb.php?path=search/movie&language=fr-FR&query=${encodeURIComponent(query)}&page=${page}`);
         const data = await res.json();
         grid.innerHTML += data.results.map(createMovieCard).join('');
         loadMoreBtn.style.display = data.page < data.total_pages ? 'block' : 'none';

@@ -117,14 +117,14 @@ const friendsRatingsHtml = `
 
 async function loadMovieDetails() {
     try {
-        const res = await fetch(`https://api.themoviedb.org/3/movie/${movieId}?api_key=${TMDB_API_KEY}&language=fr-FR`);
+        const res = await fetch(`tmdb.php?path=movie/${movieId}&language=fr-FR`);
         const movie = await res.json();
 
-        const credRes = await fetch(`https://api.themoviedb.org/3/movie/${movieId}/credits?api_key=${TMDB_API_KEY}&language=fr-FR`);
+        const credRes = await fetch(`tmdb.php?path=movie/${movieId}/credits&language=fr-FR`);
         const credits = await credRes.json();
 
         // 🍿 NOUVEAU : Récupération des plateformes de streaming (France)
-        const provRes = await fetch(`https://api.themoviedb.org/3/movie/${movieId}/watch/providers?api_key=${TMDB_API_KEY}`);
+        const provRes = await fetch(`tmdb.php?path=movie/${movieId}/watch/providers`);
         const provData = await provRes.json();
         let streamingHtml = '';
 
