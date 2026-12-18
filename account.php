@@ -94,6 +94,7 @@ $current_theme = $_COOKIE['site_theme'] ?? 'dark';
                 </form>
                 <div style="display: flex; gap: 10px;">
                     <a href="friends.php" class="btn btn-small" style="background: var(--input-bg); border-color: var(--primary);">👥 Gérer mes Amis</a>
+                    <a href="change_password.php" class="btn btn-small" style="background: var(--input-bg);">🔒 Mot de passe</a>
                     <a href="logout.php" class="btn btn-small" style="background: #e74c3c; color: #fff; border: none; font-weight: bold; display: flex; align-items: center; justify-content: center;">Déconnexion</a>
                 </div>
             </div>
