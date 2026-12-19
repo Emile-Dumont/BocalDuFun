@@ -1,0 +1,14 @@
+# Page d'erreur personnalisée quand une adresse n'existe pas
+ErrorDocument 404 /404.php
+ErrorDocument 403 /403.php
+
+# Pas de liste des fichiers quand un dossier n'a pas d'index
+Options -Indexes
+
+# Fichiers qui n'ont rien à faire sur le web
+<FilesMatch "\.(sql|md|log|bak|ini|sh)$">
+    Require all denied
+</FilesMatch>
+<FilesMatch "^(config|config\.example|functions|error_page|header|footer|auth|db|fill_tmdb)\.php$">
+    Require all denied
+</FilesMatch>

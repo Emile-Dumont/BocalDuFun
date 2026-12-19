@@ -7,7 +7,5 @@ if (!isset($_SESSION['user_id'])) {
     header("Location: login.php");
     exit;
 }
-// Génération d'un jeton CSRF unique pour la session
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
+// Génération d'un jeton CSRF unique pour la session (voir functions.php)
+csrf_token();

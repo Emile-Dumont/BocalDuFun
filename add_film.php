@@ -33,10 +33,16 @@ if ($is_from_discovery) {
 
 // 3. TRAITEMENT DU FORMULAIRE
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    csrf_require();
     $title = trim($_POST["title"]);
     $poster = trim($_POST["poster"]);
     $tmdb_id = !empty($_POST["tmdb_id"]) ? intval($_POST["tmdb_id"]) : null;
-    $genres = !empty($_POST["genres"]) ? trim($_POST["genres"]) : null;
+    $genres = null;
+    if (!empty($_POST["genres"])) {
+        // 3 genres maximum, les principaux en premier
+        $genreList = array_slice(array_filter(array_map('trim', explode(',', $_POST["genres"]))), 0, 3);
+        $genres = $genreList ? mb_substr(implode(', ', $genreList), 0, 255) : null;
+    }
     $runtime = !empty($_POST["runtime"]) ? intval($_POST["runtime"]) : null;
     $providers = !empty($_POST["providers"]) ? trim($_POST["providers"]) : null;
     
@@ -94,83 +100,109 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 require "header.php";
 ?>
 
-<div class="form-card" style="max-width: 500px;">
-    <h2>➕ Ajouter au bocal</h2>
-    
-    <?php if ($error): ?>
-        <div class="error" style="background:rgba(231, 76, 60, 0.2); padding:15px; border-radius:12px; margin-bottom:20px; color:#ff6b6b; text-align:center; border: 1px solid rgba(231, 76, 60, 0.3); animation: shake 0.5s ease-in-out;">
-            ⚠️ <strong>Oups !</strong><br><?= $error ?>
-        </div>
-    <?php endif; ?>
+<div class="container page">
+    <div class="form-card wide">
+        <p class="eyebrow"><?= $is_from_discovery ? 'Ajouter à un ou plusieurs bocaux' : 'Destination : ' . htmlspecialchars($current_group_name) ?></p>
+        <h1>Ajouter un film</h1>
 
-    <?php if (!$is_from_discovery): ?>
-        <p style="text-align: center; opacity: 0.7; margin-top: -10px; margin-bottom: 20px;">
-            Destination : <strong style="color: var(--primary);"><?= htmlspecialchars($current_group_name) ?></strong>
-        </p>
-        <div style="text-align: left; margin-bottom: 20px;">
-            <label style="display:block; margin-bottom:5px;">🔍 Recherche automatique :</label>
-            <input id="search" type="text" placeholder="Taper le nom d'un film..." autocomplete="off" style="border-color: var(--primary);">
-            <div id="results"></div>
-        </div>
-        <hr style="border: 0; border-top: 1px solid var(--glass-border); margin: 20px 0;">
-    <?php endif; ?>
-
-    <form method="post">
-        <!-- NOUVEAU : Champ caché pour stocker l'ID TMDB -->
-        <input type="hidden" id="tmdb_id" name="tmdb_id" value="<?= htmlspecialchars($_GET['tmdb_id'] ?? '') ?>">        
-        <input type="hidden" id="genres" name="genres" value="">
-        <input type="hidden" id="runtime" name="runtime" value="">
-        <input type="hidden" id="providers" name="providers" value="">
-
-        <div style="text-align: left; margin-bottom: 15px; <?= $is_from_discovery ? 'opacity: 0.6; pointer-events: none;' : '' ?>">
-            <label style="display:block; margin-bottom:5px; font-weight:bold;">Titre du film :</label>
-            <input type="text" id="title" name="title" value="<?= htmlspecialchars($_GET['title'] ?? '') ?>" required>
-        </div>
-        
-        <div style="text-align: left; margin-bottom: 15px; <?= $is_from_discovery ? 'opacity: 0.6; pointer-events: none;' : '' ?>">
-            <label style="display:block; margin-bottom:5px; font-weight:bold;">Affiche du film (URL) :</label>
-            <input type="text" id="poster" name="poster" value="<?= htmlspecialchars($_GET['poster'] ?? '') ?>" required>
-            
-            <?php if (isset($_GET['poster'])): ?>
-                <img src="<?= htmlspecialchars($_GET['poster']) ?>" style="width: 100px; border-radius: 8px; margin-top: 10px; display: block; box-shadow: 0 4px 10px rgba(0,0,0,0.5);">
-            <?php else: ?>
-                <img id="poster-preview" src="" style="width: 100px; border-radius: 8px; margin-top: 10px; display: none; box-shadow: 0 4px 10px rgba(0,0,0,0.5);">
-            <?php endif; ?>
-        </div>
-
-        <?php if ($is_from_discovery): ?>
-            <hr style="border: 0; border-top: 1px solid var(--glass-border); margin: 20px 0;">
-            <div style="text-align: left; margin-bottom: 20px;">
-                <label style="display:block; margin-bottom:10px; font-weight:bold;">Dans quel(s) bocal(aux) ?</label>
-                <div style="display: flex; flex-direction: column; gap: 10px; background: var(--input-bg); padding: 15px; border-radius: 10px;">
-                    <?php foreach ($myGroups as $group): ?>
-                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
-                            <input type="checkbox" name="target_groups[]" value="<?= $group['id'] ?>" 
-                                <?= ($active_group_id == $group['id']) ? 'checked' : '' ?>
-                                style="width: auto; margin: 0;">
-                            <span><?= htmlspecialchars($group['name']) ?></span>
-                        </label>
-                    <?php endforeach; ?>
-                </div>
-            </div>
+        <?php if ($error): ?>
+            <div class="alert error"><?= icon('alert') ?> <span><?= htmlspecialchars($error) ?></span></div>
         <?php endif; ?>
 
-        <button type="submit" class="btn primary" style="width: 100%;">Confirmer l'ajout 🎬</button>
-        <br><br>
-        <a href="javascript:history.back()" style="color: var(--text-muted); font-size: 0.9em;">← Annuler et retour</a>
-    </form>
+        <?php if (!$is_from_discovery): ?>
+            <div class="field">
+                <label for="search">Rechercher un film</label>
+                <div class="input-icon">
+                    <?= icon('search') ?>
+                    <input id="search" type="text" placeholder="Tape au moins 3 lettres…" autocomplete="off">
+                </div>
+                <div id="results" class="search-results"></div>
+            </div>
+            <hr class="divider">
+        <?php endif; ?>
+
+        <form method="post">
+            <?= csrf_field() ?>
+            <input type="hidden" id="tmdb_id" name="tmdb_id" value="<?= htmlspecialchars($_GET['tmdb_id'] ?? '') ?>">
+            <input type="hidden" id="genres" name="genres" value="">
+            <input type="hidden" id="runtime" name="runtime" value="">
+            <input type="hidden" id="providers" name="providers" value="">
+
+            <div class="picked <?= $is_from_discovery ? 'is-locked' : '' ?>">
+                <?php if (isset($_GET['poster'])): ?>
+                    <img id="poster-preview" src="<?= htmlspecialchars($_GET['poster']) ?>" alt="">
+                <?php else: ?>
+                    <img id="poster-preview" src="" alt="" class="hidden">
+                <?php endif; ?>
+                <div class="picked-fields">
+                    <div class="field">
+                        <label for="title">Titre</label>
+                        <input type="text" id="title" name="title" value="<?= htmlspecialchars($_GET['title'] ?? '') ?>" required <?= $is_from_discovery ? 'readonly' : '' ?>>
+                    </div>
+                    <div class="field">
+                        <label for="poster">Affiche (adresse de l'image)</label>
+                        <input type="text" id="poster" name="poster" value="<?= htmlspecialchars($_GET['poster'] ?? '') ?>" required <?= $is_from_discovery ? 'readonly' : '' ?>>
+                        <?php if (!$is_from_discovery): ?><p class="field-hint">Remplie automatiquement quand tu choisis un film dans la recherche.</p><?php endif; ?>
+                    </div>
+                </div>
+            </div>
+
+            <?php if ($is_from_discovery): ?>
+                <div class="field">
+                    <span class="label">Dans quel(s) bocal(aux) ?</span>
+                    <div class="check-list">
+                        <?php foreach ($myGroups as $group): ?>
+                            <label>
+                                <input type="checkbox" name="target_groups[]" value="<?= $group['id'] ?>" <?= ($active_group_id == $group['id']) ? 'checked' : '' ?>>
+                                <span><?= htmlspecialchars($group['name']) ?></span>
+                            </label>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <button type="submit" class="btn primary big block"><?= icon('plus') ?> Ajouter au bocal</button>
+            <a href="javascript:history.back()" class="btn ghost block">Annuler</a>
+        </form>
+    </div>
 </div>
 
-<style>
-@keyframes shake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-5px); }
-    75% { transform: translateX(5px); }
-}
-</style>
-
-<?php if (!$is_from_discovery): ?>
 <script>
+const MAX_GENRES = 3; // on garde les 3 genres principaux (TMDB les classe par importance)
+
+// Récupère durée, genres et plateformes d'un film TMDB et remplit les champs cachés
+async function fillMovieDetails(movieId) {
+    try {
+        const detailRes = await fetch(`tmdb.php?path=movie/${movieId}&language=fr-FR`);
+        const detailData = await detailRes.json();
+
+        document.getElementById("runtime").value = detailData.runtime || 0;
+        document.getElementById("genres").value = detailData.genres
+            ? detailData.genres.slice(0, MAX_GENRES).map(g => g.name).join(', ')
+            : '';
+
+        const provRes = await fetch(`tmdb.php?path=movie/${movieId}/watch/providers`);
+        const provData = await provRes.json();
+
+        if (provData.results && provData.results.FR && provData.results.FR.flatrate) {
+            document.getElementById("providers").value = provData.results.FR.flatrate.map(p => p.provider_name).join(', ');
+        } else {
+            document.getElementById("providers").value = '';
+        }
+    } catch (err) {
+        console.error("Erreur lors de la récupération des détails", err);
+    }
+}
+
+<?php if ($is_from_discovery): ?>
+// Film venant de Découvrir ou d'une fiche : on récupère ses détails dès l'ouverture
+const presetId = document.getElementById("tmdb_id").value;
+if (presetId) {
+    const submitBtn = document.querySelector('form button[type="submit"]');
+    submitBtn.disabled = true;
+    fillMovieDetails(presetId).finally(() => { submitBtn.disabled = false; });
+}
+<?php else: ?>
 const searchInput = document.getElementById("search");
 const resultsDiv = document.getElementById("results");
 
@@ -182,54 +214,36 @@ searchInput.addEventListener("input", async () => {
     }
 
     try {
-        const response = await fetch(`tmdb.php?path=search/movie&language=fr-FR&query=${encodeURIComponent(query)}`);        const data = await response.json();
+        const response = await fetch(`tmdb.php?path=search/movie&language=fr-FR&query=${encodeURIComponent(query)}`);
+        const data = await response.json();
         resultsDiv.innerHTML = "";
 
         data.results.slice(0, 5).forEach(movie => {
-            const div = document.createElement("div");
-            div.style = "padding:10px; border-bottom:1px solid rgba(255,255,255,0.1); cursor:pointer; background:var(--input-bg); margin-bottom:2px; border-radius:5px;";
-            div.innerHTML = `<strong>${movie.title}</strong> <small>(${movie.release_date ? movie.release_date.substring(0,4) : '?'})</small>`;
-            
-            div.onclick = async () => {
-                // Remplissage classique
+            const item = document.createElement("button");
+            item.type = "button";
+            item.className = "search-result";
+            const thumb = movie.poster_path ? `<img src="https://image.tmdb.org/t/p/w92${esc(movie.poster_path)}" alt="">` : `<span class="thumb-empty"></span>`;
+            item.innerHTML = `${thumb}<span><strong>${esc(movie.title)}</strong><small>${movie.release_date ? esc(movie.release_date.substring(0, 4)) : 'Date inconnue'}</small></span>`;
+
+            item.onclick = async () => {
                 document.getElementById("title").value = movie.title;
-                const posterUrl = movie.poster_path ? "https://image.tmdb.org/t/p/w500" + movie.poster_path : "https://via.placeholder.com/300x450?text=Pas+d+affiche";
+                const posterUrl = movie.poster_path ? "https://image.tmdb.org/t/p/w500" + movie.poster_path : "";
                 document.getElementById("poster").value = posterUrl;
-                document.getElementById("poster-preview").src = posterUrl;
-                document.getElementById("poster-preview").style.display = "block";
+                const preview = document.getElementById("poster-preview");
+                preview.src = posterUrl;
+                preview.classList.toggle("hidden", !posterUrl);
                 document.getElementById("tmdb_id").value = movie.id;
-                
-                resultsDiv.innerHTML = "<p style='padding:10px; opacity:0.7;'>Aspiration des détails TMDB... 🍿</p>";
 
-                // NOUVEAU : Récupération des détails (durée, genre, plateformes)
-                try {
-                    const detailRes = await fetch(`tmdb.php?path=movie/${movie.id}&language=fr-FR`);
-                    const detailData = await detailRes.json();
-                    
-                    document.getElementById("runtime").value = detailData.runtime || 0;
-                    document.getElementById("genres").value = detailData.genres ? detailData.genres.map(g => g.name).join(', ') : '';
-
-                    const provRes = await fetch(`tmdb.php?path=movie/${movie.id}/watch/providers`);
-                    const provData = await provRes.json();
-                    
-                    if (provData.results && provData.results.FR && provData.results.FR.flatrate) {
-                        const platforms = provData.results.FR.flatrate.map(p => p.provider_name);
-                        document.getElementById("providers").value = platforms.join(', ');
-                    } else {
-                        document.getElementById("providers").value = '';
-                    }
-                } catch (err) {
-                    console.error("Erreur lors de la récupération des détails", err);
-                }
-
+                resultsDiv.innerHTML = '<p class="muted small" style="padding: 10px 2px">Récupération des détails…</p>';
+                await fillMovieDetails(movie.id);
                 resultsDiv.innerHTML = "";
                 searchInput.value = movie.title;
             };
-            resultsDiv.appendChild(div);
+            resultsDiv.appendChild(item);
         });
     } catch (e) { console.error(e); }
 });
-</script>
 <?php endif; ?>
+</script>
 
 <?php require "footer.php"; ?>

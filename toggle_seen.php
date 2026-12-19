@@ -2,12 +2,9 @@
 require "db.php";
 require "auth.php";
 
-if (
-    isset($_GET['id']) && 
-    isset($_SESSION['active_group_id']) && 
-    isset($_GET['token']) && 
-    hash_equals($_SESSION['csrf_token'], $_GET['token'])
-) {
+csrf_require();
+
+if (isset($_GET['id']) && isset($_SESSION['active_group_id'])) {
     $film_id = intval($_GET['id']);
     $group_id = $_SESSION['active_group_id'];
 
@@ -15,10 +12,4 @@ if (
     $stmt->execute([$film_id, $group_id]);
 }
 
-$redirect = "dashboard.php";
-if (isset($_SERVER['HTTP_REFERER'])) {
-    $redirect = $_SERVER['HTTP_REFERER'];
-}
-
-header("Location: " . $redirect);
-exit;
+redirect_back("dashboard.php");

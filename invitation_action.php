@@ -1,6 +1,7 @@
 <?php
 require "db.php";
 require "auth.php";
+csrf_require();
 
 if (isset($_GET['action']) && isset($_GET['id'])) {
     $action = $_GET['action'];

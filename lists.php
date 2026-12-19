@@ -17,66 +17,70 @@ $my_lists = $stmt->fetchAll();
 require "header.php";
 ?>
 
-<div class="container">
-    <h1>📁 Mes Listes de Films</h1>
-    
-    <div class="film-grid">
+<div class="container page">
+    <div class="page-head">
+        <div>
+            <p class="eyebrow">Vos listes communes</p>
+            <h1>Mes bocaux</h1>
+        </div>
+    </div>
+
+    <?php if (($_GET['error'] ?? '') === 'invalid_code'): ?>
+        <div class="alert error"><?= icon('alert') ?> Ce code d'invitation ne correspond à aucun bocal.</div>
+    <?php endif; ?>
+
+    <div class="bocal-grid">
         <?php foreach ($my_lists as $list): ?>
-            <div class="film-card" style="padding: 20px; display: flex; flex-direction: column; justify-content: space-between; border: 1px solid rgba(255,255,255,0.1);">
-                
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 15px;">
-    
-                    <h3 style="margin: 0; text-align: left; font-size: 1.1rem; line-height: 1.3; word-break: break-word; flex-grow: 1;">
-                        <?= htmlspecialchars($list['name']) ?>
-                    </h3>
-                    
-                    <?php 
-                        // Message différent selon si on est seul ou plusieurs
-                        $isAlone = ($list['member_count'] <= 1);
-                        $confirmMsg = $isAlone 
-                            ? "⚠️ Attention !\\n\\nVous êtes le dernier membre.\\nSi vous quittez, la liste « " . addslashes($list['name']) . " » sera DÉFINITIVEMENT supprimée." 
-                            : "Voulez-vous quitter la liste « " . addslashes($list['name']) . " » ?\\n\\nLa liste continuera d'exister pour les autres membres.";
-                        
-                        $icon = $isAlone ? '🗑' : '🚪'; // Poubelle si seul, Porte si plusieurs
-                        $color = $isAlone ? 'btn-delete' : 'btn-leave'; // Classe CSS (on peut réutiliser btn-delete ou en créer une autre)
-                    ?>
-
-                    <a href="leave_list.php?id=<?= $list['id'] ?>&token=<?= $_SESSION['csrf_token'] ?>" 
-                       class="btn-icon <?= $isAlone ? 'btn-delete' : '' ?>" 
-                       style="flex-shrink: 0; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: <?= $isAlone ? '' : 'rgba(255,255,255,0.1)' ?>;"
-                       onclick="return confirm('<?= $confirmMsg ?>');"
-                       title="<?= $isAlone ? 'Supprimer la liste' : 'Quitter la liste' ?>">
-                       <?= $icon ?>
+            <?php
+                // Message différent selon si on est seul ou plusieurs
+                $isAlone = ($list['member_count'] <= 1);
+                $confirmMsg = $isAlone
+                    ? "Attention !\\n\\nVous êtes le dernier membre.\\nSi vous quittez, le bocal « " . addslashes($list['name']) . " » sera DÉFINITIVEMENT supprimé."
+                    : "Voulez-vous quitter le bocal « " . addslashes($list['name']) . " » ?\\n\\nIl continuera d'exister pour les autres membres.";
+            ?>
+            <article class="bocal-card">
+                <div class="bocal-card-head">
+                    <h2><?= htmlspecialchars($list['name']) ?></h2>
+                    <a href="leave_list.php?id=<?= $list['id'] ?>&token=<?= $_SESSION['csrf_token'] ?>"
+                       class="btn-icon <?= $isAlone ? 'btn-delete' : '' ?>"
+                       onclick="return confirm('<?= htmlspecialchars($confirmMsg, ENT_QUOTES) ?>');"
+                       title="<?= $isAlone ? 'Supprimer le bocal' : 'Quitter le bocal' ?>"
+                       aria-label="<?= $isAlone ? 'Supprimer le bocal' : 'Quitter le bocal' ?>">
+                        <?= icon($isAlone ? 'trash' : 'leave') ?>
                     </a>
-
                 </div>
 
-                <div style="text-align: center; margin-bottom: 20px;">
-                    <p style="margin: 10px 0;">
-                        <small>Membres : <strong><?= $list['member_count'] ?></strong></small><br>
-                        <small>Code : <strong style="font-size: 1.1em; color: #f39c12; letter-spacing:1px;"><?= htmlspecialchars($list['invite_code']) ?></strong></small>
-                    </p>
+                <div class="bocal-meta">
+                    <span><strong><?= $list['member_count'] ?></strong> membre<?= $list['member_count'] > 1 ? 's' : '' ?></span>
+                    <span>Code <span class="code"><?= htmlspecialchars($list['invite_code']) ?></span></span>
                 </div>
-                
-                <a href="dashboard.php?group_id=<?= $list['id'] ?>" class="btn primary" style="text-decoration: none; display: block; width: 100%; text-align: center;">
-                   📂 Ouvrir ce bocal
-                </a>
-            </div>
+
+                <div class="bocal-card-actions">
+                    <a href="dashboard.php?group_id=<?= $list['id'] ?>" class="btn primary">Ouvrir <?= icon('arrow-right') ?></a>
+                    <button type="button" class="btn" onclick="shareInvite(this, <?= htmlspecialchars(json_encode(invite_link($list['invite_code'])), ENT_QUOTES) ?>, <?= htmlspecialchars(json_encode($list['name']), ENT_QUOTES) ?>)">
+                        <?= icon('link') ?> <span class="share-label">Lien d'invitation</span>
+                    </button>
+                </div>
+            </article>
         <?php endforeach; ?>
 
-        <div class="film-card" style="padding: 20px; border: 2px dashed #666; background: none; text-align: center;">
-            <h3>Nouvelle Liste</h3>
+        <div class="bocal-card new">
+            <h2>Nouveau bocal</h2>
             <form action="create_list.php" method="post">
-                <input type="text" name="list_name" placeholder="Nom (ex: Watchlist)" required style="width: 100%;">
-                <button class="btn" style="width: 100%;">Créer</button>
+                <?= csrf_field() ?>
+                <label for="list_name" class="sr-only">Nom du bocal</label>
+                <input type="text" id="list_name" name="list_name" placeholder="Ex : Soirées du vendredi" required>
+                <button class="btn block"><?= icon('plus') ?> Créer</button>
             </form>
         </div>
 
-        <div class="film-card" style="padding: 20px; border: 2px dashed #f39c12; background: none; text-align: center;">
-            <h3>Rejoindre un ami</h3>
+        <div class="bocal-card new">
+            <h2>Rejoindre un ami</h2>
             <form action="join_list.php" method="post">
-                <input type="text" name="invite_code" placeholder="Code d'invitation" required style="width: 100%;">
-                <button class="btn primary" style="width: 100%;">Rejoindre</button>
+                <?= csrf_field() ?>
+                <label for="invite_code" class="sr-only">Code d'invitation</label>
+                <input type="text" id="invite_code" name="invite_code" placeholder="Code d'invitation" autocapitalize="characters" required>
+                <button class="btn block"><?= icon('users') ?> Rejoindre</button>
             </form>
         </div>
     </div>

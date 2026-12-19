@@ -18,7 +18,9 @@ $stmt = $pdo->prepare("
 $stmt->execute([$user_id, $film_id]);
 $film = $stmt->fetch();
 
-if (!$film) { die("Film introuvable."); }
+if (!$film || !user_can_access_film($pdo, $film_id, $user_id)) {
+    show_error(404, "Film introuvable", "Ce film n'existe pas ou ne fait partie d'aucun de tes bocaux.");
+}
 
 // 2. Récupérer les notes des AUTRES membres
 $stmt = $pdo->prepare("
@@ -34,100 +36,89 @@ $allRatings = $stmt->fetchAll();
 require "header.php";
 ?>
 
-<div class="container" style="max-width: 900px;">
-    
-    <a href="dashboard.php?filter=seen" class="btn-back">← Retour aux films vus</a>
+<div class="container narrow page">
+    <a href="dashboard.php?filter=seen" class="btn-back"><?= icon('arrow-left') ?> Retour aux films vus</a>
 
     <div class="film-details-container">
         <div class="details-poster">
-            <img src="<?= htmlspecialchars($film['poster_url']) ?>" alt="Affiche">
+            <img src="<?= htmlspecialchars($film['poster_url']) ?>" alt="<?= htmlspecialchars($film['title']) ?>">
+            <?php if (!empty($film['tmdb_id'])): ?>
+                <a href="preview.php?id=<?= intval($film['tmdb_id']) ?>" class="btn block"><?= icon('film') ?> Fiche complète</a>
+            <?php endif; ?>
         </div>
 
         <div class="details-content">
+            <p class="eyebrow">Déjà vu</p>
             <h1><?= htmlspecialchars($film['title']) ?></h1>
             <p class="added-by">Ajouté par <strong><?= htmlspecialchars($film['added_by_name']) ?></strong></p>
-            
-            <hr class="divider">
 
-            <div class="quote-section">
-                <h3>💬 Citation du film</h3>
-                <?php if (!empty($film['quote'])): ?>
-                    <blockquote class="film-quote">
-                        « <?= htmlspecialchars($film['quote']) ?> »
-                    </blockquote>
-                <?php else: ?>
-                    <p style="opacity: 0.5; font-style: italic;">Pas encore de citation marquante.</p>
-                <?php endif; ?>
-                
-                <button onclick="document.getElementById('quoteModal').classList.remove('hidden')" class="btn-small btn-edit-quote">
-                    ✏️ Modifier la citation
-                </button>
-            </div>
-
-            <hr class="divider">
-
-            <div class="my-rating-section">
-                <h3>⭐ Ma Note</h3>
-                <div class="rating-stars big-stars">
-                    <?php 
-                    for ($i = 5.0; $i >= 0.5; $i -= 0.5): 
-                        $isHalf = (floor($i) != $i); 
+            <section class="details-block">
+                <h2>Ma note</h2>
+                <div class="rating-stars" role="group" aria-label="Noter ce film">
+                    <?php
+                    for ($i = 5.0; $i >= 0.5; $i -= 0.5):
+                        $isHalf = (floor($i) != $i);
                         $class = $isHalf ? 'star-left' : 'star-right';
                         if (isset($film['my_rating']) && $film['my_rating'] >= $i) $class .= ' filled';
                     ?>
-                        <a href="rate_film.php?id=<?= $film['id'] ?>&rating=<?= $i ?>&from=details" class="<?= $class ?>"></a>
+                        <a href="rate_film.php?id=<?= $film['id'] ?>&rating=<?= $i ?>&from=details&<?= csrf_query() ?>" class="<?= $class ?>" aria-label="<?= $i ?> sur 5"></a>
                     <?php endfor; ?>
                 </div>
-                <p style="font-size: 0.8rem; opacity: 0.6; margin-bottom: 10px;">(Cliquez pour noter)</p>
-                
-                <?php if (isset($film['my_rating'])): ?>
-                    <a href="rate_film.php?id=<?= $film['id'] ?>&action=delete&from=details" 
-                       class="btn btn-small" 
-                       style="background: #e74c3c; color: #fff; border: none; font-size: 0.8rem; text-decoration: none; padding: 5px 15px; display: inline-block;"
-                       onclick="return confirm('Es-tu sûr de vouloir supprimer ta note pour ce film ?');">
-                        🗑️ Supprimer ma note
-                    </a>
+                <div class="row" style="margin-top: 10px">
+                    <span class="muted small"><?= isset($film['my_rating']) ? 'Ta note : ' . floatval($film['my_rating']) . ' / 5' : 'Clique sur les étoiles pour noter' ?></span>
+                    <?php if (isset($film['my_rating'])): ?>
+                        <a href="rate_film.php?id=<?= $film['id'] ?>&action=delete&from=details&<?= csrf_query() ?>" class="link-danger"
+                           onclick="return confirm('Supprimer ta note pour ce film ?');">Supprimer ma note</a>
+                    <?php endif; ?>
+                </div>
+            </section>
+
+            <section class="details-block">
+                <h2>Citation du film</h2>
+                <?php if (!empty($film['quote'])): ?>
+                    <blockquote class="film-quote">« <?= htmlspecialchars($film['quote']) ?> »</blockquote>
+                <?php else: ?>
+                    <p class="muted" style="margin-bottom: 14px">Pas encore de réplique culte pour ce film.</p>
                 <?php endif; ?>
-            </div>
+                <button type="button" onclick="document.getElementById('quoteModal').classList.remove('hidden')" class="btn btn-small">
+                    <?= icon('edit') ?> <?= empty($film['quote']) ? 'Ajouter une citation' : 'Modifier la citation' ?>
+                </button>
+            </section>
 
-            <hr class="divider">
-
-            <div class="others-ratings">
-                <h3>👥 Notes du groupe</h3>
+            <section class="details-block">
+                <h2>Notes du groupe</h2>
                 <?php if (empty($allRatings)): ?>
-                    <p style="opacity: 0.5;">Personne n'a encore noté ce film.</p>
+                    <p class="muted">Personne n'a encore noté ce film.</p>
                 <?php else: ?>
                     <div class="ratings-list">
                         <?php foreach ($allRatings as $rating): ?>
                             <div class="member-rating-row">
-                                <div class="avatar-small">
-                                    <?= strtoupper(substr($rating['username'], 0, 1)) ?>
-                                </div>
-                                <div class="member-info">
-                                    <span class="member-name"><?= htmlspecialchars($rating['username']) ?></span>
-                                    <div class="static-stars">
-                                        <span style="color: #f39c12; font-weight: bold;"><?= floatval($rating['rating']) ?></span>/5 ★
-                                    </div>
-                                </div>
+                                <span class="avatar-small"><?= htmlspecialchars(mb_strtoupper(mb_substr($rating['username'], 0, 1))) ?></span>
+                                <span class="member-name"><?= htmlspecialchars($rating['username']) ?></span>
+                                <span class="member-score">★ <?= floatval($rating['rating']) ?></span>
                             </div>
                         <?php endforeach; ?>
                     </div>
                 <?php endif; ?>
-            </div>
-
+            </section>
         </div>
     </div>
 </div>
 
-<div id="quoteModal" class="roulette hidden" style="text-align: left;">
-    <h3 style="color: var(--primary); margin-top: 0;">💬 Modifier la citation</h3>
-    <form action="save_quote.php" method="post">
+<div id="quoteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="quoteTitle">
+    <div class="modal-head">
+        <h2 id="quoteTitle">Citation du film</h2>
+        <button type="button" class="btn-close" onclick="document.getElementById('quoteModal').classList.add('hidden')" aria-label="Fermer"><?= icon('x') ?></button>
+    </div>
+    <form action="save_quote.php" method="post" class="modal-body">
+        <?= csrf_field() ?>
         <input type="hidden" name="film_id" value="<?= $film['id'] ?>">
-        <input type="hidden" name="from" value="details"> <textarea name="quote" rows="4" style="width: 100%; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.1); color: white; border-radius: 10px; padding: 10px; font-family: inherit; resize: vertical;" placeholder="Ex: 'Je suis le maître du monde !'"><?= htmlspecialchars($film['quote'] ?? '') ?></textarea>
-        
-        <div style="display: flex; gap: 10px; margin-top: 15px;">
-            <button type="submit" class="btn primary" style="width: 100%;">Enregistrer</button>
-            <button type="button" class="btn" onclick="document.getElementById('quoteModal').classList.add('hidden')" style="width: 100%;">Annuler</button>
+        <input type="hidden" name="from" value="details">
+        <label for="quote" class="sr-only">Citation</label>
+        <textarea id="quote" name="quote" rows="4" placeholder="Ex : « Je suis ton père. »"><?= htmlspecialchars($film['quote'] ?? '') ?></textarea>
+        <div class="modal-foot">
+            <button type="button" class="btn" onclick="document.getElementById('quoteModal').classList.add('hidden')">Annuler</button>
+            <button type="submit" class="btn primary">Enregistrer</button>
         </div>
     </form>
 </div>

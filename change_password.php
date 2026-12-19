@@ -43,29 +43,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 require_once "header.php";
 ?>
 
-<div class="container" style="max-width: 500px;">
-    <div class="dashboard-header">
-        <h1>🔒 Changer mon mot de passe</h1>
-        <a href="account.php" class="btn btn-small" style="background: var(--input-bg);">← Retour</a>
-    </div>
-
-    <?php if ($success): ?>
-        <div style="background: rgba(46, 204, 113, 0.2); color: #2ecc71; padding: 15px; border-radius: 10px; margin-bottom: 20px; text-align: center;">✅ <?= htmlspecialchars($success) ?></div>
-    <?php endif; ?>
-    <?php if ($error): ?>
-        <div class="error"><?= htmlspecialchars($error) ?></div>
-    <?php endif; ?>
-
+<div class="container page">
     <div class="form-card">
+        <a href="account.php" class="btn-back"><?= icon('arrow-left') ?> Retour au profil</a>
+        <h1>Mot de passe</h1>
+
+        <?php if ($success): ?>
+            <div class="alert success"><?= icon('check') ?> <?= htmlspecialchars($success) ?></div>
+        <?php endif; ?>
+        <?php if ($error): ?>
+            <div class="alert error"><?= icon('alert') ?> <?= htmlspecialchars($error) ?></div>
+        <?php endif; ?>
+
         <?php if ($is_demo): ?>
-            <p style="opacity: 0.8;">Le compte de démonstration est partagé : son mot de passe ne peut pas être modifié.</p>
+            <p class="muted">Le compte de démonstration est partagé : son mot de passe ne peut pas être modifié.</p>
         <?php else: ?>
             <form method="post">
                 <input type="hidden" name="token" value="<?= $_SESSION['csrf_token'] ?>">
-                <input type="password" name="current_password" placeholder="Mot de passe actuel" required autocomplete="current-password">
-                <input type="password" name="new_password" placeholder="Nouveau mot de passe (8 caractères min.)" required minlength="8" autocomplete="new-password">
-                <input type="password" name="confirm_password" placeholder="Confirmer le nouveau mot de passe" required minlength="8" autocomplete="new-password">
-                <button class="btn primary" style="width: 100%;">Enregistrer</button>
+                <div class="field">
+                    <label for="current_password">Mot de passe actuel</label>
+                    <input type="password" id="current_password" name="current_password" required autocomplete="current-password">
+                </div>
+                <div class="field">
+                    <label for="new_password">Nouveau mot de passe</label>
+                    <input type="password" id="new_password" name="new_password" required minlength="8" autocomplete="new-password">
+                    <p class="field-hint">8 caractères minimum.</p>
+                </div>
+                <div class="field">
+                    <label for="confirm_password">Confirmer le nouveau mot de passe</label>
+                    <input type="password" id="confirm_password" name="confirm_password" required minlength="8" autocomplete="new-password">
+                </div>
+                <button class="btn primary big block">Enregistrer</button>
             </form>
         <?php endif; ?>
     </div>

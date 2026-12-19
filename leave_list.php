@@ -2,11 +2,9 @@
 require "db.php";
 require "auth.php";
 
-if (
-    isset($_GET['id']) && 
-    isset($_GET['token']) && 
-    hash_equals($_SESSION['csrf_token'], $_GET['token'])
-) {
+csrf_require();
+
+if (isset($_GET['id'])) {
     $group_id = intval($_GET['id']);
     $user_id = $_SESSION['user_id'];
 
@@ -36,6 +34,9 @@ if (
                 $stmt->execute([$group_id]);
 
                 $stmt = $pdo->prepare("DELETE FROM group_users WHERE group_id = ?");
+                $stmt->execute([$group_id]);
+
+                $stmt = $pdo->prepare("DELETE FROM group_invitations WHERE group_id = ?");
                 $stmt->execute([$group_id]);
 
                 $stmt = $pdo->prepare("DELETE FROM groups_table WHERE id = ?");

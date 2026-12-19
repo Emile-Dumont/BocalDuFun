@@ -1,6 +1,7 @@
 <?php
 require "db.php";
 require "auth.php";
+csrf_require();
 
 if (isset($_GET['friend_id']) && isset($_GET['group_id'])) {
     $friend_id = intval($_GET['friend_id']);

@@ -11,8 +11,8 @@ if ($_POST) {
         session_regenerate_id(true); // évite la fixation de session
         $_SESSION['user_id'] = $user['id'];
         
-        // On redirige vers la liste des listes pour choisir où aller
-        header("Location: lists.php");
+        // On revient sur l'invitation si on en suivait une, sinon vers les bocaux
+        header("Location: " . (pending_invite_redirect() ?? "lists.php"));
         exit;
     } else {
         $error = "Email ou mot de passe incorrect";
@@ -21,20 +21,29 @@ if ($_POST) {
 require "header.php";
 ?>
 
-<div class="form-card">
-    <h2>Connexion</h2>
-    <?php if ($error): ?>
-        <div class="error"><?= $error ?></div>
-    <?php endif; ?>
+<div class="container page">
+    <div class="form-card">
+        <h1>Bon retour</h1>
+        <p class="lead"><?= !empty($_SESSION['pending_invite']) ? 'Connecte-toi pour rejoindre le bocal de ton ami.' : 'Connecte-toi pour retrouver tes bocaux.' ?></p>
 
-    <form method="post">
-        <input type="email" name="email" placeholder="Email" required>
-        <input type="password" name="password" placeholder="Mot de passe" required>
-        <button class="btn">Connexion</button>
-    </form>
-    <p style="margin-top:20px; font-size:0.9em;">
-        Pas encore de compte ? <a href="register.php" style="color:#f39c12">Créer un compte</a>
-    </p>
+        <?php if ($error): ?>
+            <div class="alert error"><?= icon('alert') ?> <?= htmlspecialchars($error) ?></div>
+        <?php endif; ?>
+
+        <form method="post">
+            <div class="field">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required autocomplete="email">
+            </div>
+            <div class="field">
+                <label for="password">Mot de passe</label>
+                <input type="password" id="password" name="password" required autocomplete="current-password">
+            </div>
+            <a href="forgot_password.php" class="link small" style="align-self: flex-end">Mot de passe oublié ?</a>
+            <button class="btn primary big block">Connexion</button>
+        </form>
+        <p class="form-foot">Pas encore de compte ? <a href="register.php" class="link">Créer un compte</a></p>
+    </div>
 </div>
 
 <?php require "footer.php"; ?>

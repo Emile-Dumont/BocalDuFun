@@ -13,9 +13,11 @@ $group_id = $_SESSION['active_group_id'] ?? null;
 if (!$group_id) { header("Location: lists.php"); exit; }
 
 // Nom de la liste
-$stmtName = $pdo->prepare("SELECT name FROM groups_table WHERE id = ?");
+$stmtName = $pdo->prepare("SELECT name, invite_code FROM groups_table WHERE id = ?");
 $stmtName->execute([$group_id]);
-$current_list_name = $stmtName->fetchColumn() ?: 'Mon Bocal'; 
+$current_group = $stmtName->fetch();
+$current_list_name = $current_group['name'] ?? 'Mon Bocal';
+$current_invite_code = $current_group['invite_code'] ?? '';
 
 // --- NOUVEAU : Récupérer les amis qui ne sont PAS encore dans ce bocal ---
 $stmtFriends = $pdo->prepare("
@@ -76,141 +78,166 @@ $stmt->execute($params);
 $films = $stmt->fetchAll();
 
 require "header.php";
+$sortOptions = [
+    'date_desc'  => 'Ajout récent',
+    'date_asc'   => 'Ajout ancien',
+    'alpha_asc'  => 'A → Z',
+    'alpha_desc' => 'Z → A',
+    'rate_desc'  => 'Meilleure note',
+    'rate_asc'   => 'Moins bonne note',
+];
 ?>
 
-<div class="container">
-    <div class="dashboard-header">
-        <h1>🎬 <?= htmlspecialchars($current_list_name) ?></h1>
-        <div class="actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button onclick="document.getElementById('inviteModal').classList.remove('hidden')" class="btn" style="background: var(--input-bg); border-color: var(--primary);">👥 Inviter</button>
-            <a href="add_film.php" class="btn">➕ Ajouter</a>
+<div class="container page">
+    <div class="page-head">
+        <div>
+            <p class="eyebrow">Bocal</p>
+            <h1><?= htmlspecialchars($current_list_name) ?></h1>
+        </div>
+        <div class="actions">
+            <button type="button" onclick="document.getElementById('inviteModal').classList.remove('hidden')" class="btn"><?= icon('user-plus') ?> Inviter</button>
+            <a href="add_film.php" class="btn"><?= icon('plus') ?> Ajouter un film</a>
             <?php if ($totalToWatch > 0): ?>
-<button onclick="document.getElementById('filterModal').classList.remove('hidden')" class="btn primary">🎲 Tirer au sort</button>            <?php endif; ?>
+                <button type="button" onclick="document.getElementById('filterModal').classList.remove('hidden')" class="btn primary"><?= icon('dice') ?> Tirer au sort</button>
+            <?php endif; ?>
         </div>
     </div>
 
     <div class="toolbar">
         <div class="stats-bar">
-            <div class="stat-item"><span class="stat-number"><?= $totalFilms ?></span><span class="stat-label">Total</span></div>
-            <div class="stat-item"><span class="stat-number" style="color: #2ecc71;"><?= $totalSeen ?></span><span class="stat-label">Vus</span></div>
-            <div class="stat-item"><span class="stat-number" style="color: #f39c12;"><?= $totalToWatch ?></span><span class="stat-label">À voir</span></div>
+            <div class="stat-item"><span class="stat-number"><?= $totalFilms ?></span><span class="stat-label">films</span></div>
+            <div class="stat-item"><span class="stat-number"><?= $totalSeen ?></span><span class="stat-label">vus</span></div>
+            <div class="stat-item"><span class="stat-number accent"><?= $totalToWatch ?></span><span class="stat-label">à voir</span></div>
         </div>
-        
-        <form method="get" class="search-form" style="display: flex; gap: 10px; flex-wrap: wrap;">
-<input type="search" name="q" placeholder="🔍 Rechercher..." value="<?= htmlspecialchars($search) ?>" style="flex-grow: 1; margin: 0;">            <input type="hidden" name="filter" value="<?= htmlspecialchars($filter) ?>">
-            
-            <select name="sort" class="sort-select" onchange="this.form.submit()">
-                <option value="date_desc" <?= $sort == 'date_desc' ? 'selected' : '' ?>>📅 Ajout récent</option>
-                <option value="date_asc" <?= $sort == 'date_asc' ? 'selected' : '' ?>>📅 Ajout ancien</option>
-                <option value="alpha_asc" <?= $sort == 'alpha_asc' ? 'selected' : '' ?>>🔤 A - Z</option>
-                <option value="alpha_desc" <?= $sort == 'alpha_desc' ? 'selected' : '' ?>>🔤 Z - A</option>
-                <option value="rate_desc" <?= $sort == 'rate_desc' ? 'selected' : '' ?>>⭐ Meilleure note</option>
-                <option value="rate_asc" <?= $sort == 'rate_asc' ? 'selected' : '' ?>>⭐ Pire note</option>
-            </select>
-        </form>
 
-        <div class="filters">
-            <a href="?filter=not_seen&q=<?= urlencode($search) ?>&sort=<?= $sort ?>" class="<?= $filter === 'not_seen' ? 'active' : '' ?>">À voir</a>
-            <a href="?filter=seen&q=<?= urlencode($search) ?>&sort=<?= $sort ?>" class="<?= $filter === 'seen' ? 'active' : '' ?>">Vus</a>
-            <a href="?filter=all&q=<?= urlencode($search) ?>&sort=<?= $sort ?>" class="<?= $filter === 'all' ? 'active' : '' ?>">Tous</a>
-        </div>
+        <nav class="filters" aria-label="Filtrer les films">
+            <a href="?filter=not_seen&q=<?= urlencode($search) ?>&sort=<?= urlencode($sort) ?>" class="<?= $filter === 'not_seen' ? 'active' : '' ?>">À voir</a>
+            <a href="?filter=seen&q=<?= urlencode($search) ?>&sort=<?= urlencode($sort) ?>" class="<?= $filter === 'seen' ? 'active' : '' ?>">Vus</a>
+            <a href="?filter=all&q=<?= urlencode($search) ?>&sort=<?= urlencode($sort) ?>" class="<?= $filter === 'all' ? 'active' : '' ?>">Tous</a>
+        </nav>
     </div>
 
-    <div class="film-grid">
-        <?php if (empty($films)): ?>
-            <div style="grid-column: 1/-1; text-align: center; padding: 40px; opacity: 0.6;">
-                <h3>Aucun film trouvé 🍿</h3>
-            </div>
-        <?php else: ?>
+    <form method="get" class="toolbar search-row">
+        <input type="hidden" name="filter" value="<?= htmlspecialchars($filter) ?>">
+        <div class="input-icon search-field">
+            <?= icon('search') ?>
+            <label for="q" class="sr-only">Rechercher un film</label>
+            <input type="search" id="q" name="q" placeholder="Rechercher dans le bocal…" value="<?= htmlspecialchars($search) ?>">
+        </div>
+        <label for="sort" class="sr-only">Trier</label>
+        <select id="sort" name="sort" class="sort-select" onchange="this.form.submit()">
+            <?php foreach ($sortOptions as $value => $label): ?>
+                <option value="<?= $value ?>" <?= $sort == $value ? 'selected' : '' ?>><?= $label ?></option>
+            <?php endforeach; ?>
+        </select>
+    </form>
+
+    <?php if (empty($films)): ?>
+        <div class="empty">
+            <h2><?= $search ? 'Aucun film trouvé' : 'Le bocal est vide' ?></h2>
+            <p><?= $search ? 'Essaie un autre titre.' : 'Ajoute un premier film pour lancer la soirée.' ?></p>
+            <?php if (!$search): ?>
+                <p style="margin-top: 18px"><a href="add_film.php" class="btn primary"><?= icon('plus') ?> Ajouter un film</a></p>
+            <?php endif; ?>
+        </div>
+    <?php else: ?>
+        <div class="film-grid">
             <?php foreach ($films as $film): ?>
-                
-                <div class="film-card <?= ($film['seen'] && $filter === 'all') ? 'seen-card' : '' ?>">
+                <?php $link = ($film['seen'] || empty($film['tmdb_id'])) ? "film_details.php?id=" . $film['id'] : "preview.php?id=" . intval($film['tmdb_id']); ?>
+                <article class="film-card <?= ($film['seen'] && $filter === 'all') ? 'seen-card' : '' ?>">
                     <div class="card-poster-wrapper">
-                        <?php $link = $film['seen'] ? "film_details.php?id=".$film['id'] : "preview.php?id=".$film['tmdb_id']; ?>
                         <a href="<?= $link ?>" class="details-link">
-                            <img src="<?= htmlspecialchars($film["poster_url"]) ?: 'https://via.placeholder.com/300x450?text=No+Poster' ?>" alt="Poster" loading="lazy">
-                            <span class="overlay-info">👁️ Voir détails</span>
+                            <img src="<?= htmlspecialchars($film["poster_url"]) ?>" alt="<?= htmlspecialchars($film["title"]) ?>" loading="lazy">
+                            <?php if ($film['seen'] && $film['average_rating'] > 0): ?>
+                                <span class="rating-badge">★ <?= number_format($film['average_rating'], 1) ?></span>
+                            <?php endif; ?>
+                            <span class="overlay-info"><?= icon('eye') ?> Voir la fiche</span>
                         </a>
                     </div>
-
                     <div class="film-info">
                         <h3><a href="<?= $link ?>"><?= htmlspecialchars($film["title"]) ?></a></h3>
-
-                        <?php if ($film['seen'] && $film['average_rating'] > 0): ?>
-                            <div style="display: inline-block; background: rgba(243, 156, 18, 0.2); color: #f39c12; padding: 2px 8px; border-radius: 4px; font-size: 0.85em; font-weight: bold; margin-bottom: 5px;">
-                                ⭐ <?= number_format($film['average_rating'], 1) ?>/5
-                            </div>
-                        <?php endif; ?>
-
-                        <span>Par <?= htmlspecialchars($film["username"]) ?></span>
-
+                        <span class="meta">Ajouté par <?= htmlspecialchars($film["username"]) ?></span>
                         <div class="card-actions">
-                            <a href="toggle_seen.php?id=<?= $film['id'] ?>&token=<?= $_SESSION['csrf_token'] ?>" class="btn-icon <?= $film['seen'] ? 'btn-uncheck' : 'btn-check' ?>" title="<?= $film['seen'] ? 'Remettre dans le bocal' : 'Marquer comme vu' ?>">
-                                <?= $film['seen'] ? '↩️' : '✅' ?>
+                            <a href="toggle_seen.php?id=<?= $film['id'] ?>&token=<?= $_SESSION['csrf_token'] ?>"
+                               class="btn-icon <?= $film['seen'] ? 'btn-uncheck' : 'btn-check' ?>"
+                               title="<?= $film['seen'] ? 'Remettre dans le bocal' : 'Marquer comme vu' ?>"
+                               aria-label="<?= $film['seen'] ? 'Remettre dans le bocal' : 'Marquer comme vu' ?>">
+                                <?= icon($film['seen'] ? 'undo' : 'check') ?>
                             </a>
                             <?php if ($film['seen']): ?>
-                                <a href="film_details.php?id=<?= $film['id'] ?>&token=<?= $_SESSION['csrf_token'] ?>" class="btn-icon" style="background: rgba(255,255,255,0.1); color: var(--text-main);" title="Détails & Notes">👁️</a>
+                                <a href="film_details.php?id=<?= $film['id'] ?>" class="btn-icon" title="Notes et citation" aria-label="Notes et citation"><?= icon('star') ?></a>
                             <?php endif; ?>
-                            <a href="delete_film.php?id=<?= $film['id'] ?>&token=<?= $_SESSION['csrf_token'] ?>" class="btn-icon btn-delete" onclick="return confirm('Supprimer ce film ?');" title="Supprimer">🗑</a>
+                            <a href="delete_film.php?id=<?= $film['id'] ?>&token=<?= $_SESSION['csrf_token'] ?>" class="btn-icon btn-delete" onclick="return confirm('Supprimer ce film du bocal ?');" title="Supprimer" aria-label="Supprimer"><?= icon('trash') ?></a>
                         </div>
                     </div>
-                </div>
+                </article>
             <?php endforeach; ?>
-        <?php endif; ?>
-    </div>
-
-    <div id="roulette" class="roulette hidden"></div>
-
-    <div id="inviteModal" class="roulette hidden" style="text-align: left; max-width: 400px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-            <h3 style="color: var(--primary); margin: 0;">👥 Inviter un ami</h3>
-            <button onclick="document.getElementById('inviteModal').classList.add('hidden')" style="background:none; border:none; color:var(--text-main); font-size:1.5rem; cursor:pointer;">&times;</button>
         </div>
-        
+    <?php endif; ?>
+
+    <div id="roulette" class="roulette hidden" role="dialog" aria-modal="true" aria-label="Tirage au sort"></div>
+
+    <div id="inviteModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="inviteTitle">
+        <div class="modal-head">
+            <h2 id="inviteTitle">Inviter un ami</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('inviteModal').classList.add('hidden')" aria-label="Fermer"><?= icon('x') ?></button>
+        </div>
+
+        <?php if ($current_invite_code): ?>
+            <div class="share-box">
+                <span class="label">Par lien</span>
+                <div class="share-row">
+                    <input type="text" value="<?= htmlspecialchars(invite_link($current_invite_code)) ?>" readonly onclick="this.select()" aria-label="Lien d'invitation">
+                    <button type="button" class="btn primary" onclick="shareInvite(this, <?= htmlspecialchars(json_encode(invite_link($current_invite_code)), ENT_QUOTES) ?>, <?= htmlspecialchars(json_encode($current_list_name), ENT_QUOTES) ?>)">
+                        <?= icon('link') ?> <span class="share-label">Copier</span>
+                    </button>
+                </div>
+                <p class="field-hint">Envoie-le par message : la personne verra le bocal et pourra le rejoindre, même sans compte.</p>
+            </div>
+        <?php endif; ?>
+
+        <span class="label">Parmi tes amis</span>
         <?php if (empty($invitableFriends)): ?>
-            <p style="opacity: 0.6; text-align: center; font-size: 0.9rem;">
-                Tous vos amis sont déjà dans ce bocal, ou vous n'avez pas encore d'amis à inviter.
-            </p>
+            <p class="muted small">Tous tes amis sont déjà dans ce bocal, ou tu n'as pas encore d'amis sur Bocal.</p>
         <?php else: ?>
-            <div style="max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
+            <div class="friend-pick">
                 <?php foreach ($invitableFriends as $ami): ?>
-                    <div style="display: flex; justify-content: space-between; align-items: center; background: var(--input-bg); padding: 10px 15px; border-radius: 10px;">
-                        <span style="font-weight: bold;"><?= htmlspecialchars($ami['username']) ?></span>
-                        <a href="invite_friend.php?friend_id=<?= $ami['id'] ?>&group_id=<?= $group_id ?>" class="btn btn-small primary">Ajouter</a>
+                    <div class="list-item">
+                        <span class="who"><?= htmlspecialchars($ami['username']) ?></span>
+                        <a href="invite_friend.php?friend_id=<?= $ami['id'] ?>&group_id=<?= $group_id ?>&<?= csrf_query() ?>" class="btn btn-small primary">Inviter</a>
                     </div>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
     </div>
-</div>
-<!-- NOUVEAU : Fenêtre des filtres pour la roulette -->
-    <div id="filterModal" class="roulette hidden" style="text-align: left; max-width: 400px; z-index: 1000;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-            <h3 style="color: var(--primary); margin: 0;">🎯 Les règles de ce soir</h3>
-            <button onclick="document.getElementById('filterModal').classList.add('hidden')" style="background:none; border:none; color:var(--text-main); font-size:1.5rem; cursor:pointer;">&times;</button>
+
+    <div id="filterModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="filterTitle">
+        <div class="modal-head">
+            <h2 id="filterTitle">Les règles de ce soir</h2>
+            <button type="button" class="btn-close" onclick="document.getElementById('filterModal').classList.add('hidden')" aria-label="Fermer"><?= icon('x') ?></button>
         </div>
-        
-        <div style="display: flex; flex-direction: column; gap: 15px;">
-            <div>
-                <label style="font-weight: bold; display: block; margin-bottom: 5px;">🎭 Genre (Optionnel)</label>
-                <input type="text" id="filterGenre" placeholder="ex: Action, Comédie, Horreur..." style="width: 100%; border-color: var(--primary);">
+
+        <div class="modal-body">
+            <div class="field">
+                <label for="filterGenre">Genre <span class="muted">(facultatif)</span></label>
+                <input type="text" id="filterGenre" placeholder="Action, Comédie, Horreur…">
             </div>
-            <div>
-                <label style="font-weight: bold; display: block; margin-bottom: 5px;">⏳ Durée max (Optionnel)</label>
-                <select id="filterRuntime" style="width: 100%; border-color: var(--primary);">
+            <div class="field">
+                <label for="filterRuntime">Durée maximum <span class="muted">(facultatif)</span></label>
+                <select id="filterRuntime">
                     <option value="">Peu importe</option>
-                    <option value="90">Moins de 1h30</option>
-                    <option value="120">Moins de 2h00</option>
-                    <option value="150">Moins de 2h30</option>
+                    <option value="90">Moins de 1 h 30</option>
+                    <option value="120">Moins de 2 h</option>
+                    <option value="150">Moins de 2 h 30</option>
                 </select>
             </div>
-            <div>
-                <label style="font-weight: bold; display: block; margin-bottom: 5px;">📺 Plateforme (Optionnel)</label>
-                <input type="text" id="filterProvider" placeholder="ex: Netflix, Amazon, Canal+..." style="width: 100%; border-color: var(--primary);">
+            <div class="field">
+                <label for="filterProvider">Plateforme <span class="muted">(facultatif)</span></label>
+                <input type="text" id="filterProvider" placeholder="Netflix, Prime Video, Canal+…">
             </div>
-            
-            <!-- Le VRAI bouton qui lance la roulette a été déplacé ici -->
-            <button id="drawBtn" class="btn primary" style="width: 100%; margin-top: 10px;">Lancer la Roulette ! 🎲</button>
+            <button type="button" id="drawBtn" class="btn primary big block"><?= icon('dice') ?> Lancer la roulette</button>
         </div>
     </div>
+</div>
+
 <?php require "footer.php"; ?>

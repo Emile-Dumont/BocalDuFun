@@ -32,43 +32,42 @@ function getStatus($searched_id, $pdo, $my_id) {
 require "header.php";
 ?>
 
-<div class="container" style="max-width: 800px;">
-    
-    <div class="dashboard-header" style="justify-content: space-between;">
-        <h1>🤝 Mes Amis</h1>
-        <a href="account.php" class="btn btn-small" style="background: var(--input-bg);">← Retour au profil</a>
+<div class="container slim page">
+    <a href="account.php" class="btn-back"><?= icon('arrow-left') ?> Retour au profil</a>
+    <div class="page-head">
+        <div>
+            <p class="eyebrow">Ton cercle</p>
+            <h1>Mes amis</h1>
+        </div>
     </div>
 
-    <div class="form-card" style="margin: 0 auto 40px auto; text-align: left; max-width: 100%;">
-        <h3 style="margin-bottom: 15px;">🔍 Trouver un ami</h3>
-        <form method="get" style="display: flex; gap: 10px;">
-            <input type="text" name="q" placeholder="Entrez un pseudo..." value="<?= htmlspecialchars($search) ?>" style="margin: 0; flex-grow: 1;">
+    <section class="panel">
+        <h2 class="panel-title"><?= icon('search') ?> Trouver un ami</h2>
+        <form method="get" class="search-xl">
+            <label for="q" class="sr-only">Pseudo</label>
+            <input type="text" id="q" name="q" placeholder="Entre un pseudo…" value="<?= htmlspecialchars($search) ?>">
             <button type="submit" class="btn primary">Chercher</button>
         </form>
 
         <?php if ($search): ?>
-            <div style="margin-top: 20px;">
+            <div class="list" style="margin-top: 16px">
                 <?php if (empty($searchResults)): ?>
-                    <p style="opacity: 0.6;">Aucun utilisateur trouvé pour "<?= htmlspecialchars($search) ?>"</p>
+                    <p class="muted">Aucun utilisateur trouvé pour « <?= htmlspecialchars($search) ?> ».</p>
                 <?php else: ?>
-                    <?php foreach ($searchResults as $user): 
+                    <?php foreach ($searchResults as $user):
                         $rel = getStatus($user['id'], $pdo, $user_id);
                     ?>
-                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--input-bg); border-radius: 8px; margin-bottom: 5px;">
-                            
-                            <a href="account.php?id=<?= $user['id'] ?>" style="font-size: 1.1rem; font-weight: bold; color: var(--text-main); text-decoration: none;">
-                                <?= htmlspecialchars($user['username']) ?>
-                            </a>
-                            
-                            <div>
+                        <div class="list-item">
+                            <span class="who"><?= icon('user') ?> <a href="account.php?id=<?= $user['id'] ?>"><?= htmlspecialchars($user['username']) ?></a></span>
+                            <div class="item-actions">
                                 <?php if (!$rel): ?>
-                                    <a href="friend_action.php?action=add&id=<?= $user['id'] ?>" class="btn btn-small primary">➕ Ajouter</a>
+                                    <a href="friend_action.php?action=add&id=<?= $user['id'] ?>&<?= csrf_query() ?>" class="btn btn-small primary"><?= icon('user-plus') ?> Ajouter</a>
                                 <?php elseif ($rel['status'] === 'accepted'): ?>
-                                    <span style="color: #2ecc71;">✓ Ami</span>
+                                    <span class="status ok"><?= icon('check') ?> Ami</span>
                                 <?php elseif ($rel['status'] === 'pending' && $rel['requester'] == $user_id): ?>
-                                    <span style="opacity: 0.6;">⏳ Demande envoyée</span>
+                                    <span class="status"><?= icon('clock') ?> Demande envoyée</span>
                                 <?php elseif ($rel['status'] === 'pending' && $rel['requester'] != $user_id): ?>
-                                    <a href="friend_action.php?action=accept&id=<?= $user['id'] ?>" class="btn btn-small" style="background: #2ecc71; color: white; border: none;">✅ Accepter</a>
+                                    <a href="friend_action.php?action=accept&id=<?= $user['id'] ?>&<?= csrf_query() ?>" class="btn btn-small success"><?= icon('check') ?> Accepter</a>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -76,31 +75,25 @@ require "header.php";
                 <?php endif; ?>
             </div>
         <?php endif; ?>
-    </div>
+    </section>
 
-    <div style="display: grid; grid-template-columns: 1fr; gap: 20px;">
-        
-        <div class="film-card" style="padding: 20px;">
-            <h3 style="margin-bottom: 15px;">👥 Ma Liste (<?= count($friends) ?>)</h3>
-            <?php if (empty($friends)): ?>
-                <p style="opacity: 0.5;">Vous n'avez pas encore d'amis dans le bocal.</p>
-            <?php else: ?>
+    <section class="panel">
+        <h2 class="panel-title"><?= icon('users') ?> Ma liste <span class="chip"><?= count($friends) ?></span></h2>
+        <?php if (empty($friends)): ?>
+            <p class="muted">Tu n'as pas encore d'amis sur Bocal. Cherche leur pseudo juste au-dessus.</p>
+        <?php else: ?>
+            <div class="list">
                 <?php foreach ($friends as $friend): ?>
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding: 10px; background: var(--input-bg); border-radius: 8px;">
-                        
-                        <a href="account.php?id=<?= $friend['friend_id'] ?>" style="font-weight: bold; font-size: 1.1rem; color: var(--text-main); text-decoration: none;">
-                            👤 <?= htmlspecialchars($friend['username']) ?>
-                        </a>
-                        
-                        <a href="friend_action.php?action=remove&id=<?= $friend['friend_id'] ?>" 
-                           onclick="return confirm('Retirer <?= htmlspecialchars($friend['username']) ?> de vos amis ?');" 
-                           style="color: #e74c3c; font-size: 0.8rem; opacity: 0.7;">Retirer</a>
+                    <div class="list-item">
+                        <span class="who"><?= icon('user') ?> <a href="account.php?id=<?= $friend['friend_id'] ?>"><?= htmlspecialchars($friend['username']) ?></a></span>
+                        <a href="friend_action.php?action=remove&id=<?= $friend['friend_id'] ?>&<?= csrf_query() ?>"
+                           onclick="return confirm('<?= htmlspecialchars('Retirer ' . addslashes($friend['username']) . ' de tes amis ?', ENT_QUOTES) ?>');"
+                           class="link-danger">Retirer</a>
                     </div>
                 <?php endforeach; ?>
-            <?php endif; ?>
-        </div>
-
-    </div>
+            </div>
+        <?php endif; ?>
+    </section>
 </div>
 
 <?php require "footer.php"; ?>

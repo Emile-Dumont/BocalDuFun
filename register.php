@@ -7,8 +7,16 @@ if ($_POST) {
     $email = trim($_POST['email']);
     $password = $_POST['password'];
 
-    // Vérif basique
-    if ($username && $email && $password) {
+    // Vérifications de base
+    if (!$username || !$email || !$password) {
+        $error = "Veuillez remplir tous les champs.";
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = "Cette adresse email n'est pas valide.";
+    } elseif (mb_strlen($username) > 30) {
+        $error = "Le pseudo doit faire 30 caractères maximum.";
+    } elseif (strlen($password) < 8) {
+        $error = "Le mot de passe doit faire au moins 8 caractères.";
+    } else {
         
         // --- NOUVEAUTÉ : ON VÉRIFIE SI LE PSEUDO OU L'EMAIL EXISTE DÉJÀ ---
         $check = $pdo->prepare("SELECT username, email FROM users WHERE username = ? OR email = ?");
@@ -18,7 +26,7 @@ if ($_POST) {
         if ($existingUser) {
             // On affiche un message d'erreur précis selon le problème
             if (strtolower($existingUser['username']) === strtolower($username)) {
-                $error = "Ce pseudo est déjà pris, choisis-en un autre ! 🕵️‍♂️";
+                $error = "Ce pseudo est déjà pris, choisis-en un autre.";
             } else {
                 $error = "Cet email est déjà utilisé pour un autre compte.";
             }
@@ -34,7 +42,7 @@ if ($_POST) {
                 $uid = $pdo->lastInsertId();
 
                 // 2. Créer une liste par défaut "Ma Liste"
-                $code = strtoupper(substr(md5(uniqid()), 0, 6));
+                $code = generate_invite_code($pdo);
                 $stmt = $pdo->prepare("INSERT INTO groups_table (name, invite_code) VALUES (?, ?)");
                 $stmt->execute(["Ma Liste Perso", $code]);
                 $gid = $pdo->lastInsertId();
@@ -45,10 +53,11 @@ if ($_POST) {
                 $pdo->commit();
 
                 // Connexion auto
+                session_regenerate_id(true);
                 $_SESSION['user_id'] = $uid;
                 $_SESSION['active_group_id'] = $gid;
                 
-                header("Location: dashboard.php");
+                header("Location: " . (pending_invite_redirect() ?? "dashboard.php"));
                 exit;
 
             } catch (PDOException $e) {
@@ -56,30 +65,38 @@ if ($_POST) {
                 $error = "Erreur technique lors de l'inscription.";
             }
         }
-    } else {
-        $error = "Veuillez remplir tous les champs.";
     }
 }
 require "header.php";
 ?>
 
-<div class="form-card">
-    <h2>Créer un compte</h2>
-    <?php if ($error): ?>
-        <div class="error" style="background:rgba(231, 76, 60, 0.2); padding:10px; border-radius:8px; margin-bottom:15px; color:#ff6b6b;">
-            <?= $error ?>
-        </div>
-    <?php endif; ?>
+<div class="container page">
+    <div class="form-card">
+        <h1>Créer un compte</h1>
+        <p class="lead"><?= !empty($_SESSION['pending_invite']) ? "Crée ton compte, puis tu rejoindras le bocal de ton ami." : "Un pseudo, un email, et ton premier bocal t'attend." ?></p>
 
-    <form method="post">
-        <input type="text" name="username" placeholder="Pseudo" required>
-        <input type="email" name="email" placeholder="Email" required>
-        <input type="password" name="password" placeholder="Mot de passe" required>
-        <button class="btn primary" style="width: 100%; margin-top: 10px;">S'inscrire</button>
-    </form>
-    <p style="margin-top:20px; font-size:0.9em;">
-        Déjà un compte ? <a href="login.php" style="color:var(--primary)">Connexion</a>
-    </p>
+        <?php if ($error): ?>
+            <div class="alert error"><?= icon('alert') ?> <?= htmlspecialchars($error) ?></div>
+        <?php endif; ?>
+
+        <form method="post">
+            <div class="field">
+                <label for="username">Pseudo</label>
+                <input type="text" id="username" name="username" required maxlength="30" autocomplete="username" value="<?= htmlspecialchars($_POST['username'] ?? '') ?>">
+            </div>
+            <div class="field">
+                <label for="email">Email</label>
+                <input type="email" id="email" name="email" required autocomplete="email" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>">
+            </div>
+            <div class="field">
+                <label for="password">Mot de passe</label>
+                <input type="password" id="password" name="password" required minlength="8" autocomplete="new-password">
+                <p class="field-hint">8 caractères minimum.</p>
+            </div>
+            <button class="btn primary big block">Créer mon compte</button>
+        </form>
+        <p class="form-foot">Déjà un compte ? <a href="login.php" class="link">Connexion</a></p>
+    </div>
 </div>
 
 <?php require "footer.php"; ?>

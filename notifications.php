@@ -27,51 +27,54 @@ $group_invitations = $stmtG->fetchAll();
 require "header.php";
 ?>
 
-<div class="container" style="max-width: 800px;">
-    <div class="dashboard-header">
-        <h1>🔔 Mes Notifications</h1>
+<div class="container slim page">
+    <div class="page-head">
+        <div>
+            <p class="eyebrow">Boîte de réception</p>
+            <h1>Notifications</h1>
+        </div>
     </div>
 
     <?php if (empty($friend_requests) && empty($group_invitations)): ?>
-        <div class="form-card" style="text-align: center; opacity: 0.6; padding: 50px;">
-            <h3>Tout est calme ici.</h3>
-            <p>Vous n'avez aucune notification en attente.</p>
+        <div class="empty">
+            <h2>Tout est calme</h2>
+            <p>Aucune demande d'ami ni invitation en attente.</p>
         </div>
     <?php endif; ?>
 
-    <div style="display: grid; gap: 20px;">
-        
-        <?php if (!empty($friend_requests)): ?>
-            <div class="film-card" style="padding: 20px;">
-                <h3 style="color: var(--primary); margin-bottom: 15px;">🤝 Demandes d'amis</h3>
+    <?php if (!empty($friend_requests)): ?>
+        <section class="panel">
+            <h2 class="panel-title"><?= icon('user-plus') ?> Demandes d'amis</h2>
+            <div class="list">
                 <?php foreach ($friend_requests as $req): ?>
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--input-bg); border-radius: 8px; margin-bottom: 10px;">
-                        <span><strong><?= htmlspecialchars($req['username']) ?></strong> veut être votre ami.</span>
-                        <div style="display: flex; gap: 5px;">
-                            <a href="friend_action.php?action=accept&id=<?= $req['requester_id'] ?>" class="btn-icon btn-check" style="width: 32px; height: 32px;" title="Accepter">✅</a>
-                            <a href="friend_action.php?action=reject&id=<?= $req['requester_id'] ?>" class="btn-icon btn-delete" style="width: 32px; height: 32px;" title="Refuser">❌</a>
+                    <div class="list-item">
+                        <span><strong><?= htmlspecialchars($req['username']) ?></strong> veut devenir ton ami.</span>
+                        <div class="item-actions">
+                            <a href="friend_action.php?action=accept&id=<?= $req['requester_id'] ?>&<?= csrf_query() ?>" class="btn btn-small success"><?= icon('check') ?> Accepter</a>
+                            <a href="friend_action.php?action=reject&id=<?= $req['requester_id'] ?>&<?= csrf_query() ?>" class="btn-icon btn-delete" title="Refuser" aria-label="Refuser"><?= icon('x') ?></a>
                         </div>
                     </div>
                 <?php endforeach; ?>
             </div>
-        <?php endif; ?>
+        </section>
+    <?php endif; ?>
 
-        <?php if (!empty($group_invitations)): ?>
-            <div class="film-card" style="padding: 20px;">
-                <h3 style="color: #3498db; margin-bottom: 15px;">📂 Invitations aux bocaux</h3>
+    <?php if (!empty($group_invitations)): ?>
+        <section class="panel">
+            <h2 class="panel-title"><?= icon('folder') ?> Invitations à des bocaux</h2>
+            <div class="list">
                 <?php foreach ($group_invitations as $inv): ?>
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--input-bg); border-radius: 8px; margin-bottom: 10px;">
-                        <span><strong><?= htmlspecialchars($inv['inviter_name']) ?></strong> vous invite à rejoindre <strong>"<?= htmlspecialchars($inv['group_name']) ?>"</strong>.</span>
-                        <div style="display: flex; gap: 5px;">
-                            <a href="invitation_action.php?action=accept&id=<?= $inv['invite_id'] ?>" class="btn-icon btn-check" style="width: 32px; height: 32px;" title="Rejoindre">✅</a>
-                            <a href="invitation_action.php?action=reject&id=<?= $inv['invite_id'] ?>" class="btn-icon btn-delete" style="width: 32px; height: 32px;" title="Ignorer">❌</a>
+                    <div class="list-item">
+                        <span><strong><?= htmlspecialchars($inv['inviter_name']) ?></strong> t'invite dans « <?= htmlspecialchars($inv['group_name']) ?> ».</span>
+                        <div class="item-actions">
+                            <a href="invitation_action.php?action=accept&id=<?= $inv['invite_id'] ?>&<?= csrf_query() ?>" class="btn btn-small success"><?= icon('check') ?> Rejoindre</a>
+                            <a href="invitation_action.php?action=reject&id=<?= $inv['invite_id'] ?>&<?= csrf_query() ?>" class="btn-icon btn-delete" title="Ignorer" aria-label="Ignorer"><?= icon('x') ?></a>
                         </div>
                     </div>
                 <?php endforeach; ?>
             </div>
-        <?php endif; ?>
-
-    </div>
+        </section>
+    <?php endif; ?>
 </div>
 
 <?php require "footer.php"; ?>

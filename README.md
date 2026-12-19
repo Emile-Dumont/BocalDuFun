@@ -56,7 +56,7 @@ cd BocalDuFun
 * Renseignez vos identifiants MySQL et votre clé API TMDB à l'intérieur.
 
 **3. Base de données**
-* Importez la structure SQL de votre sauvegarde dans une base de données MySQL ou MariaDB vide.
+* Créez une base MySQL ou MariaDB vide, puis importez-y `schema.sql` (phpMyAdmin > Importer).
 
 **4. Lancement**
 * Accédez au dossier du projet via votre serveur web local (ex: XAMPP, Laragon) ou déployez sur votre espace d'hébergement.

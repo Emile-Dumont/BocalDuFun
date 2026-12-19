@@ -3,6 +3,7 @@ require "db.php";
 require "auth.php";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && !empty($_POST['invite_code'])) {
+    csrf_require();
     $code = strtoupper(trim($_POST['invite_code'])); // On force en majuscules pour correspondre au code généré
 
     $stmt = $pdo->prepare("SELECT id FROM groups_table WHERE invite_code = ?");

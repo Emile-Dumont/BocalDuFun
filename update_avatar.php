@@ -8,6 +8,10 @@ $error = null;
 
 // --- LISTE DES AVATARS GÉNÉRIQUES DISPONIBLES ---
 $generic_avatars = ['popcorn.svg', 'clap.svg', 'alien.svg', 'ticket.svg', 'lunettes.svg', 'ninja.svg'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_require();
+}
+
 // 1. GESTION DU CHOIX D'UN AVATAR GÉNÉRIQUE
 if (isset($_POST['choice_generic'])) {
     $chosen = $_POST['choice_generic'];
@@ -30,14 +34,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['avatar']) && $_FILES
 
     $file_ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 
-    if (!in_array($file_ext, $allowed_extensions)) {
+    // On vérifie le vrai contenu du fichier, pas seulement son extension
+    $image_info = ($file['error'] === UPLOAD_ERR_OK) ? @getimagesize($file['tmp_name']) : false;
+    $allowed_types = [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP];
+
+    if ($file['error'] !== UPLOAD_ERR_OK) {
+        $error = "L'envoi du fichier a échoué. Réessaie.";
+    } elseif (!in_array($file_ext, $allowed_extensions) || !$image_info || !in_array($image_info[2], $allowed_types, true)) {
         $error = "Format non autorisé (.jpg, .png, .webp).";
     } elseif ($file['size'] > $max_size) {
         $error = "Fichier trop lourd (max 2Mo).";
     }
 
     if ($error === null) {
-        $new_file_name = "avatar_" . $user_id . "_" . time() . "." . $file_ext;
+        $new_file_name = "avatar_" . $user_id . "_" . bin2hex(random_bytes(6)) . "." . $file_ext;
 // Remplace la ligne 41 par celle-ci :
 if (move_uploaded_file($file['tmp_name'], __DIR__ . '/' . $upload_dir . $new_file_name)) {            $stmt = $pdo->prepare("UPDATE users SET avatar = ? WHERE id = ?");
             $stmt->execute([$new_file_name, $user_id]);
@@ -49,41 +59,44 @@ if (move_uploaded_file($file['tmp_name'], __DIR__ . '/' . $upload_dir . $new_fil
 require_once "header.php";
 ?>
 
-<div class="container" style="max-width: 600px;">
-    <div class="dashboard-header">
-        <h1>🎭 Choisir un avatar</h1>
-        <a href="account.php" class="btn btn-small" style="background: var(--input-bg);">← Retour</a>
+<div class="container slim page">
+    <a href="account.php" class="btn-back"><?= icon('arrow-left') ?> Retour au profil</a>
+    <div class="page-head">
+        <div>
+            <p class="eyebrow">Profil</p>
+            <h1>Ta photo</h1>
+        </div>
     </div>
 
     <?php if ($success): ?>
-        <div style="background: rgba(46, 204, 113, 0.2); color: #2ecc71; padding: 15px; border-radius: 10px; margin-bottom: 20px; text-align: center;">✅ <?= $success ?></div>
+        <div class="alert success"><?= icon('check') ?> <?= htmlspecialchars($success) ?></div>
+    <?php endif; ?>
+    <?php if ($error): ?>
+        <div class="alert error"><?= icon('alert') ?> <?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
 
-    <div class="form-card" style="margin-bottom: 30px;">
-        <h3 style="margin-top: 0; margin-bottom: 20px; font-size: 1.1rem; opacity: 0.8;">Sélectionner un avatar du site :</h3>
-        
-        <form method="POST" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 15px; justify-items: center;">
-            <?php foreach($generic_avatars as $img): ?>
-                <button type="submit" name="choice_generic" value="<?= $img ?>" style="background: none; border: none; padding: 0; cursor: pointer; transition: transform 0.2s;">
-                    <img src="assets/avatars/<?= $img ?>" alt="<?= $img ?>" 
-                         style="width: 70px; height: 70px; border-radius: 50%; object-fit: cover; border: 2px solid var(--glass-border); hover: border-color: var(--primary);">
+    <section class="panel">
+        <h2 class="panel-title">Choisir un avatar</h2>
+        <form method="POST" class="avatar-choices">
+            <?= csrf_field() ?>
+            <?php foreach ($generic_avatars as $img): ?>
+                <button type="submit" name="choice_generic" value="<?= $img ?>" aria-label="Choisir l'avatar <?= htmlspecialchars(pathinfo($img, PATHINFO_FILENAME)) ?>">
+                    <img src="assets/avatars/<?= $img ?>" alt="">
                 </button>
             <?php endforeach; ?>
         </form>
-    </div>
+    </section>
 
-    <div class="form-card">
-        <h3 style="margin-top: 0; margin-bottom: 20px; font-size: 1.1rem; opacity: 0.8;">Ou importer votre propre photo :</h3>
-        <form action="" method="POST" enctype="multipart/form-data" style="text-align: center;">
-            <input type="file" name="avatar" accept="image/*" style="font-size: 0.9rem; margin-bottom: 15px;">
-            <button type="submit" class="btn primary" style="width: 100%;">Importer ma photo 📸</button>
+    <section class="panel">
+        <h2 class="panel-title">Ou importer ta propre photo</h2>
+        <form action="" method="POST" enctype="multipart/form-data" class="stack">
+            <?= csrf_field() ?>
+            <label for="avatar" class="sr-only">Photo</label>
+            <input type="file" id="avatar" name="avatar" accept="image/jpeg,image/png,image/webp">
+            <p class="field-hint" style="margin-top: -8px">JPG, PNG ou WebP, 2 Mo maximum.</p>
+            <button type="submit" class="btn primary"><?= icon('image') ?> Importer</button>
         </form>
-    </div>
+    </section>
 </div>
-
-<style>
-    button[name="choice_generic"]:hover { transform: scale(1.1); }
-    button[name="choice_generic"]:hover img { border-color: var(--primary); }
-</style>
 
 <?php require_once "footer.php"; ?>

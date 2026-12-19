@@ -59,63 +59,54 @@ function getAvatarUrl($avatar_db) {
 require "header.php";
 ?>
 
-<div class="container" style="max-width: 900px;">
-    <a href="javascript:history.back()" class="btn-back">← Retour</a>
+<div class="container narrow page">
+    <a href="javascript:history.back()" class="btn-back"><?= icon('arrow-left') ?> Retour</a>
 
-    <div id="movie-preview-content" class="film-details-container" style="display: flex; gap: 40px; flex-wrap: wrap;">
-        <p style="text-align:center; width:100%; opacity:0.5;">Chargement de la fiche technique... 🍿</p>
+    <div id="movie-preview-content" class="film-details-container">
+        <p class="muted">Chargement de la fiche…</p>
     </div>
 </div>
 
 <script>
-// =========================================================
-// PARTIE JAVASCRIPT : CHARGEMENT DES INFOS DEPUIS TMDB
-// =========================================================
+// Chargement des infos depuis TMDB
 const movieId = <?= $tmdb_id ?>;
 const isLoggedIn = <?= $isLoggedIn ? 'true' : 'false' ?>;
 
-// Variables PHP passées au JS pour l'affichage des notes
-const myRatingHtml = `
-    <div style="margin-top: 30px; background: var(--input-bg); padding: 20px; border-radius: 15px; border: 1px solid var(--glass-border);">
-        <h3 style="color: var(--text-muted); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; margin-top: 0;">Ma note sur Bocal.app</h3>
+// Notes venant de la base Bocal (préparées en PHP)
+<?php ob_start(); ?>
+    <section class="details-block">
+        <h2>Ma note</h2>
         <?php if ($myRating !== false): ?>
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <span style="font-size: 2.5rem; color: var(--primary); font-weight: bold; line-height: 1; text-shadow: 0 0 15px rgba(243, 156, 18, 0.3);">
-                    <?= floatval($myRating) ?>
-                </span>
-                <span style="font-size: 1.5rem; color: var(--text-muted);">/5 ★</span>            
-            </div>
+            <div class="score"><span class="score-number"><?= floatval($myRating) ?></span><span class="score-max">/ 5</span></div>
         <?php else: ?>
-            <p style="margin: 0; opacity: 0.7; font-style: italic;">Vous n'avez pas encore noté ce film.</p>
+            <p class="muted">Tu n'as pas encore noté ce film.</p>
         <?php endif; ?>
-    </div>
-`;
-
-const friendsRatingsHtml = `
-    <div style="margin-top: 20px;">
-        <h3 style="color: var(--text-muted); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 15px;">Notes de mes amis</h3>
+    </section>
+<?php $myRatingHtml = ob_get_clean(); ob_start(); ?>
+    <section class="details-block">
+        <h2>Notes de mes amis</h2>
         <?php if (!$isLoggedIn): ?>
-            <p style="opacity: 0.5;">Connectez-vous pour voir les notes de vos amis.</p>
+            <p class="muted">Connecte-toi pour voir les notes de tes amis.</p>
         <?php elseif (empty($friendsRatings)): ?>
-            <p style="opacity: 0.5; font-style: italic;">Aucun ami n'a noté ce film.</p>
+            <p class="muted">Aucun ami n'a encore noté ce film.</p>
         <?php else: ?>
-            <div class="ratings-list" style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="ratings-list">
                 <?php foreach ($friendsRatings as $fr): ?>
-                    <a href="account.php?id=<?= $fr['friend_id'] ?>" style="display: flex; align-items: center; gap: 15px; background: var(--input-bg); padding: 10px 15px; border-radius: 10px; text-decoration: none; color: inherit; transition: 0.2s; border: 1px solid transparent;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='transparent'">
-                        <img src="<?= htmlspecialchars(getAvatarUrl($fr['avatar'])) ?>" alt="Avatar" style="width: 32px; height: 32px; border-radius: 50%; object-fit: cover;">
-                        <span style="flex: 1; font-weight: 600;"><?= htmlspecialchars($fr['username']) ?></span>
-                        <div style="color: var(--primary); font-weight: bold; background: var(--card-solid-bg); padding: 5px 12px; border-radius: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);">
-                            <?= floatval($fr['rating']) ?> ★
-                        </div>
+                    <a href="account.php?id=<?= $fr['friend_id'] ?>" class="member-rating-row">
+                        <img src="<?= htmlspecialchars(getAvatarUrl($fr['avatar'])) ?>" alt="">
+                        <span class="member-name"><?= htmlspecialchars($fr['username']) ?></span>
+                        <span class="member-score">★ <?= floatval($fr['rating']) ?></span>
                     </a>
                 <?php endforeach; ?>
             </div>
         <?php endif; ?>
-    </div>
-`;
-
+    </section>
+<?php $friendsRatingsHtml = ob_get_clean(); ?>
+const myRatingHtml = <?= json_encode($myRatingHtml) ?>;
+const friendsRatingsHtml = <?= json_encode($friendsRatingsHtml) ?>;
 
 async function loadMovieDetails() {
+    const box = document.getElementById('movie-preview-content');
     try {
         const res = await fetch(`tmdb.php?path=movie/${movieId}&language=fr-FR`);
         const movie = await res.json();
@@ -123,94 +114,68 @@ async function loadMovieDetails() {
         const credRes = await fetch(`tmdb.php?path=movie/${movieId}/credits&language=fr-FR`);
         const credits = await credRes.json();
 
-        // 🍿 NOUVEAU : Récupération des plateformes de streaming (France)
+        // Plateformes de streaming (France)
         const provRes = await fetch(`tmdb.php?path=movie/${movieId}/watch/providers`);
         const provData = await provRes.json();
         let streamingHtml = '';
 
         if (provData.results && provData.results.FR && provData.results.FR.flatrate) {
-            const platforms = provData.results.FR.flatrate;
-            // On boucle sur chaque plateforme pour générer son logo
-            const logos = platforms.map(p => `
-                <img src="https://image.tmdb.org/t/p/w45${p.logo_path}" 
-                     alt="${p.provider_name}" 
-                     title="Disponible sur ${p.provider_name}" 
-                     style="width: 45px; height: 45px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); transition: transform 0.2s;" 
-                     onmouseover="this.style.transform='scale(1.1)'" 
-                     onmouseout="this.style.transform='scale(1)'">
+            const logos = provData.results.FR.flatrate.map(p => `
+                <img src="https://image.tmdb.org/t/p/w92${esc(p.logo_path)}" alt="${esc(p.provider_name)}" title="${esc(p.provider_name)}">
             `).join('');
-            
-            streamingHtml = `
-                <div style="margin-top: 25px; background: var(--card-solid-bg); padding: 15px; border-radius: 15px; border: 1px solid var(--glass-border);">
-                    <h3 style="margin-top: 0; margin-bottom: 15px; font-size: 1.1rem; color: var(--text-main); display: flex; align-items: center; gap: 8px;">
-                        📺 Disponible en streaming
-                    </h3>
-                    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-                        ${logos}
-                    </div>
-                </div>
-            `;
+            streamingHtml = `<section class="details-block"><h2>Disponible en streaming</h2><div class="providers">${logos}</div></section>`;
         } else {
-            streamingHtml = `
-                <div style="margin-top: 25px; padding: 15px; border-radius: 15px; border: 1px dashed var(--glass-border); background: var(--input-bg);">
-                    <p style="margin: 0; font-size: 0.95rem; opacity: 0.7; font-style: italic; text-align: center;">
-                        🚫 Ce film n'est actuellement disponible sur aucune plateforme de streaming en France.
-                    </p>
-                </div>
-            `;
+            streamingHtml = `<section class="details-block"><h2>Streaming</h2><p class="note-box">Ce film n'est disponible sur aucune plateforme d'abonnement en France pour le moment.</p></section>`;
         }
 
-        const poster = movie.poster_path ? `https://image.tmdb.org/t/p/w500${movie.poster_path}` : 'https://via.placeholder.com/300x450?text=Pas+d+affiche';
-        const year = movie.release_date ? movie.release_date.substring(0, 4) : 'N/A';
-        const runtime = movie.runtime ? `${Math.floor(movie.runtime / 60)}h ${movie.runtime % 60}min` : 'N/A';
-        const genres = movie.genres.map(g => g.name).join(', ');
-        
+        const poster = movie.poster_path ? `https://image.tmdb.org/t/p/w500${movie.poster_path}` : '';
+        const year = movie.release_date ? movie.release_date.substring(0, 4) : '';
+        const runtime = movie.runtime ? `${Math.floor(movie.runtime / 60)} h ${String(movie.runtime % 60).padStart(2, '0')}` : '';
+        const genres = (movie.genres || []).slice(0, 3).map(g => g.name).join(', '); // 3 genres principaux
+
         const director = credits.crew.find(c => c.job === 'Director');
         const directorName = director ? director.name : 'Inconnu';
         const cast = credits.cast.slice(0, 5).map(a => a.name).join(', ');
 
         const addUrl = `add_film.php?title=${encodeURIComponent(movie.title)}&poster=${encodeURIComponent(poster)}&tmdb_id=${movieId}`;
+        const actionButton = isLoggedIn
+            ? `<a href="${addUrl}" class="btn primary big block">${icon('plus')} Ajouter au bocal</a>`
+            : `<a href="login.php" class="btn big block">Connecte-toi pour l'ajouter</a>`;
 
-        let actionButton = '';
-        if (isLoggedIn) {
-            actionButton = `<a href="${addUrl}" class="btn primary big" style="width: 100%; margin-top: 20px;">➕ Ajouter au bocal</a>`;
-        } else {
-            actionButton = `<a href="login.php" class="btn big" style="width: 100%; margin-top: 20px; background: var(--input-bg);">Connectez-vous pour ajouter</a>`;
-        }
-
-        document.getElementById('movie-preview-content').innerHTML = `
-            <div class="details-poster" style="flex: 0 0 300px; width: 100%;">
-                <img src="${poster}" alt="${movie.title}" style="width: 100%; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.3);">
+        box.innerHTML = `
+            <div class="details-poster">
+                ${poster ? `<img src="${esc(poster)}" alt="${esc(movie.title)}">` : ''}
                 ${actionButton}
             </div>
-            
-            <div class="details-content" style="flex: 1; min-width: 300px;">
-                <h1 style="margin-bottom: 5px; color: var(--primary); font-size: 2.2rem;">${movie.title} <span style="opacity:0.5; font-size:0.6em; color: var(--text-main);">(${year})</span></h1>
-                
-                <p style="opacity: 0.7; font-size: 0.95rem; margin-top: 5px;">Moyenne globale (TMDB) : ⭐ ${movie.vote_average.toFixed(1)}/10</p>
-                
-                <div style="display:flex; gap: 10px; margin: 15px 0; font-size: 0.85rem; flex-wrap: wrap;">
-                    <span style="background: var(--input-bg); padding: 6px 12px; border-radius: 20px; font-weight: bold;">⏱️ ${runtime}</span>
-                    <span style="background: var(--input-bg); padding: 6px 12px; border-radius: 20px; font-weight: bold;">🎭 ${genres}</span>
+
+            <div class="details-content">
+                <h1>${esc(movie.title)} ${year ? `<span class="year">${esc(year)}</span>` : ''}</h1>
+
+                <div class="chips">
+                    <span class="chip accent">${icon('star')} ${movie.vote_average.toFixed(1)} / 10 sur TMDB</span>
+                    ${runtime ? `<span class="chip">${icon('clock')} ${runtime}</span>` : ''}
+                    ${genres ? `<span class="chip">${icon('tag')} ${esc(genres)}</span>` : ''}
                 </div>
 
-                <hr class="divider" style="border: 0; border-top: 1px solid var(--glass-border); margin: 25px 0;">
+                <section class="details-block">
+                    <h2>Synopsis</h2>
+                    <p class="synopsis">${esc(movie.overview || "Aucun synopsis disponible en français.")}</p>
+                </section>
 
-                <h3 style="margin-bottom: 10px; font-size: 1.2rem;">Synopsis</h3>
-                <p style="line-height: 1.6; opacity: 0.85; font-size: 1.05rem;">${movie.overview || "Aucun synopsis disponible en français."}</p>
-
-                <p style="margin-top: 20px; opacity: 0.9;"><strong>🎬 Réalisateur :</strong> ${directorName}</p>
-                <p style="opacity: 0.9;"><strong>👥 Casting :</strong> ${cast}</p>
+                <section class="details-block">
+                    <dl class="credits">
+                        <dt>Réalisation</dt><dd>${esc(directorName)}</dd>
+                        ${cast ? `<dt>Avec</dt><dd>${esc(cast)}</dd>` : ''}
+                    </dl>
+                </section>
 
                 ${streamingHtml}
-
-                ${myRatingHtml}
+                ${isLoggedIn ? myRatingHtml : ''}
                 ${friendsRatingsHtml}
-
             </div>
         `;
     } catch (e) {
-        document.getElementById('movie-preview-content').innerHTML = "<p>Erreur lors du chargement des informations.</p>";
+        box.innerHTML = '<p class="muted">Impossible de charger la fiche de ce film.</p>';
     }
 }
 

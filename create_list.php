@@ -2,10 +2,11 @@
 require "db.php";
 require "auth.php";
 
-if ($_SERVER["REQUEST_METHOD"] === "POST" && !empty($_POST['list_name'])) {
-    $list_name = $_POST['list_name'];
+if ($_SERVER["REQUEST_METHOD"] === "POST" && !empty(trim($_POST['list_name']))) {
+    csrf_require();
+    $list_name = mb_substr(trim($_POST['list_name']), 0, 100);
     // Génère un code unique de 6 caractères
-    $invite_code = strtoupper(substr(md5(uniqid(rand(), true)), 0, 6));
+    $invite_code = generate_invite_code($pdo);
 
     try {
         $pdo->beginTransaction();
@@ -26,7 +27,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && !empty($_POST['list_name'])) {
         exit;
     } catch (Exception $e) {
         $pdo->rollBack();
-        die("Erreur lors de la création de la liste.");
+        show_error(500, "Bocal non créé", "Une erreur est survenue pendant la création du bocal. Réessaie.");
     }
 }
 header("Location: lists.php");
